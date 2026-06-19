@@ -91,7 +91,6 @@ export default function AdminPage() {
               </button>
             </div>
 
-            <p className="text-center text-white/30 text-xs mt-4">Default: admin@customs2024</p>
           </div>
 
           <p className="text-center text-white/30 text-xs mt-6">
