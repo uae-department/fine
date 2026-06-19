@@ -11,7 +11,7 @@ const DIST = join(__dirname, 'dist')
 
 app.use(express.static(DIST))
 
-app.get('*', (_req, res) => {
+app.get('/{*path}', (_req, res) => {
   res.sendFile(join(DIST, 'index.html'))
 })
 
