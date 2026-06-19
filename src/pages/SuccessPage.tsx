@@ -104,6 +104,16 @@ export default function SuccessPage() {
 
                 <div className="flex items-start gap-3">
                   <div className="bg-emerald-50 p-1.5 rounded-lg mt-0.5">
+                    <Hash className="w-4 h-4 text-emerald-700" />
+                  </div>
+                  <div>
+                    <p className="text-gray-400 text-xs font-medium uppercase tracking-wider">Mobile</p>
+                    <p className="text-gray-800 font-semibold">{payment.phone}</p>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-3">
+                  <div className="bg-emerald-50 p-1.5 rounded-lg mt-0.5">
                     <Shield className="w-4 h-4 text-emerald-700" />
                   </div>
                   <div>

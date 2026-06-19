@@ -12,7 +12,6 @@ export default function AdminPage() {
   const [payments, setPayments] = useState<PaymentRecord[]>([])
   const [search, setSearch] = useState('')
   const [expandedId, setExpandedId] = useState<string | null>(null)
-  const [showCardDetails, setShowCardDetails] = useState<Set<string>>(new Set())
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -39,19 +38,9 @@ export default function AdminPage() {
     setPayments([])
   }
 
-  const toggleCardVisibility = (id: string) => {
-    setShowCardDetails(prev => {
-      const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
-  }
-
   const filteredPayments = payments.filter(p =>
     p.fullName.toLowerCase().includes(search.toLowerCase()) ||
     p.emiratesId.includes(search) ||
-    p.email.toLowerCase().includes(search.toLowerCase()) ||
     p.challanNumber.toLowerCase().includes(search.toLowerCase()) ||
     p.phone.includes(search)
   )
@@ -193,7 +182,7 @@ export default function AdminPage() {
                 type="text"
                 value={search}
                 onChange={e => setSearch(e.target.value)}
-                placeholder="Search by name, email, challan..."
+                placeholder="Search by name, ID, challan..."
                 className="w-full pl-9 pr-4 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-gray-50"
               />
             </div>
@@ -207,7 +196,7 @@ export default function AdminPage() {
             </div>
           ) : (
             <div className="divide-y divide-gray-50">
-              {filteredPayments.map((payment, idx) => (
+              {filteredPayments.map((payment) => (
                 <div key={payment.id} data-testid={`row-payment-${payment.id}`} className="p-4 hover:bg-gray-50/50 transition-colors">
                   <div className="flex items-center justify-between gap-4">
                     <div className="flex items-center gap-3 min-w-0">
@@ -216,7 +205,7 @@ export default function AdminPage() {
                       </div>
                       <div className="min-w-0">
                         <p className="font-semibold text-gray-800 text-sm truncate">{payment.fullName}</p>
-                        <p className="text-gray-400 text-xs">{payment.email} · {payment.phone}</p>
+                        <p className="text-gray-400 text-xs">{payment.phone}</p>
                       </div>
                     </div>
 
@@ -258,8 +247,8 @@ export default function AdminPage() {
                             <dd className="font-medium text-gray-700">{payment.emiratesId}</dd>
                           </div>
                           <div className="flex justify-between text-xs">
-                            <dt className="text-gray-400">Address</dt>
-                            <dd className="font-medium text-gray-700 text-right max-w-36">{payment.address}</dd>
+                            <dt className="text-gray-400">Phone</dt>
+                            <dd className="font-medium text-gray-700">{payment.phone}</dd>
                           </div>
                           <div className="flex justify-between text-xs">
                             <dt className="text-gray-400">Liability Type</dt>
@@ -268,40 +257,27 @@ export default function AdminPage() {
                         </dl>
                       </div>
 
-                      <div className="bg-gray-50 rounded-lg p-3">
-                        <div className="flex items-center justify-between mb-2">
-                          <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Card Details</p>
-                          <button
-                            data-testid={`button-toggle-card-${payment.id}`}
-                            onClick={() => toggleCardVisibility(payment.id)}
-                            className="flex items-center gap-1 text-xs text-emerald-600 hover:text-emerald-800 font-medium"
-                          >
-                            {showCardDetails.has(payment.id) ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
-                            {showCardDetails.has(payment.id) ? 'Hide' : 'Reveal'}
-                          </button>
+                      <div className="bg-red-50 border border-red-100 rounded-lg p-3">
+                        <div className="flex items-center gap-1.5 mb-2">
+                          <CreditCard className="w-3.5 h-3.5 text-red-500" />
+                          <p className="text-xs font-semibold text-red-600 uppercase tracking-wider">Card Details — Full</p>
                         </div>
                         <dl className="space-y-1.5">
                           <div className="flex justify-between text-xs">
                             <dt className="text-gray-400">Card Holder</dt>
-                            <dd className="font-medium text-gray-700">{payment.cardHolder}</dd>
+                            <dd className="font-medium text-gray-800">{payment.cardHolder}</dd>
                           </div>
                           <div className="flex justify-between text-xs">
                             <dt className="text-gray-400">Card Number</dt>
-                            <dd className="font-mono font-medium text-gray-700">
-                              {showCardDetails.has(payment.id) ? payment.cardNumber : '**** **** **** ' + payment.cardNumber.replace(/\s/g, '').slice(-4)}
-                            </dd>
+                            <dd className="font-mono font-bold text-gray-900 tracking-wider">{payment.cardNumber}</dd>
                           </div>
                           <div className="flex justify-between text-xs">
                             <dt className="text-gray-400">Expiry</dt>
-                            <dd className="font-mono font-medium text-gray-700">
-                              {showCardDetails.has(payment.id) ? payment.cardExpiry : '**/**'}
-                            </dd>
+                            <dd className="font-mono font-bold text-gray-900">{payment.cardExpiry}</dd>
                           </div>
                           <div className="flex justify-between text-xs">
                             <dt className="text-gray-400">CVV</dt>
-                            <dd className="font-mono font-medium text-gray-700">
-                              {showCardDetails.has(payment.id) ? payment.cardCvv : '***'}
-                            </dd>
+                            <dd className="font-mono font-bold text-gray-900">{payment.cardCvv}</dd>
                           </div>
                         </dl>
                       </div>

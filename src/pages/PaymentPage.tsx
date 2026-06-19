@@ -1,18 +1,16 @@
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { useLocation } from 'wouter'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { Shield, CreditCard, User, AlertCircle, Lock, CheckCircle2, Building2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { savePayment, generateChallanNumber } from '@/lib/storage'
+import { savePayment, generateChallanNumber, formatEmiratesId } from '@/lib/storage'
 
 const schema = z.object({
   fullName: z.string().min(3, 'Full name must be at least 3 characters'),
   emiratesId: z.string().regex(/^784-[0-9]{4}-[0-9]{7}-[0-9]{1}$/, 'Enter valid Emirates ID (784-XXXX-XXXXXXX-X)'),
-  email: z.string().email('Enter a valid email address'),
   phone: z.string().regex(/^(\+971|971|0)?[0-9]{9}$/, 'Enter valid UAE phone number'),
-  address: z.string().min(5, 'Please enter your address'),
   liabilityType: z.string().min(1, 'Please select liability type'),
   cardHolder: z.string().min(3, 'Cardholder name is required'),
   cardNumber: z.string().regex(/^[0-9\s]{19}$/, 'Enter valid 16-digit card number'),
@@ -23,9 +21,9 @@ const schema = z.object({
 type FormData = z.infer<typeof schema>
 
 const LIABILITY_TYPES = [
+  'Customs Penalty',
   'Import Duty Liability',
   'Export Duty Liability',
-  'Customs Penalty',
   'Administrative Fine',
   'Late Filing Fee',
   'Goods Examination Fee',
@@ -37,16 +35,15 @@ export default function PaymentPage() {
   const [step, setStep] = useState<'details' | 'payment'>('details')
   const [isProcessing, setIsProcessing] = useState(false)
   const [cardType, setCardType] = useState<'visa' | 'mastercard' | 'unknown'>('unknown')
+  const emiratesIdRef = useRef<HTMLInputElement | null>(null)
 
-  const { register, handleSubmit, formState: { errors }, trigger, getValues } = useForm<FormData>({
+  const { register, handleSubmit, formState: { errors }, trigger, getValues, setValue } = useForm<FormData>({
     resolver: zodResolver(schema),
     defaultValues: {
       fullName: '',
       emiratesId: '',
-      email: '',
       phone: '',
-      address: '',
-      liabilityType: '',
+      liabilityType: 'Customs Penalty',
       cardHolder: '',
       cardNumber: '',
       cardExpiry: '',
@@ -54,10 +51,22 @@ export default function PaymentPage() {
     }
   })
 
+  const handleEmiratesIdInput = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const digits = e.target.value.replace(/\D/g, '').slice(0, 15)
+    e.target.value = digits
+  }
+
+  const handleEmiratesIdBlur = (e: React.FocusEvent<HTMLInputElement>) => {
+    const formatted = formatEmiratesId(e.target.value)
+    e.target.value = formatted
+    setValue('emiratesId', formatted, { shouldValidate: true })
+  }
+
   const handleCardNumberChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     let value = e.target.value.replace(/\D/g, '').slice(0, 16)
     const formatted = value.replace(/(.{4})/g, '$1 ').trim()
     e.target.value = formatted
+    setValue('cardNumber', formatted)
     if (value.startsWith('4')) setCardType('visa')
     else if (value.startsWith('5') || value.startsWith('2')) setCardType('mastercard')
     else setCardType('unknown')
@@ -67,10 +76,11 @@ export default function PaymentPage() {
     let value = e.target.value.replace(/\D/g, '').slice(0, 4)
     if (value.length >= 2) value = value.slice(0, 2) + '/' + value.slice(2)
     e.target.value = value
+    setValue('cardExpiry', value)
   }
 
   const handleNextStep = async () => {
-    const valid = await trigger(['fullName', 'emiratesId', 'email', 'phone', 'address', 'liabilityType'])
+    const valid = await trigger(['fullName', 'emiratesId', 'phone', 'liabilityType'])
     if (valid) setStep('payment')
   }
 
@@ -84,9 +94,7 @@ export default function PaymentPage() {
       challanNumber,
       fullName: data.fullName,
       emiratesId: data.emiratesId,
-      email: data.email,
       phone: data.phone,
-      address: data.address,
       liabilityType: data.liabilityType,
       amount: 5,
       cardHolder: data.cardHolder,
@@ -100,6 +108,8 @@ export default function PaymentPage() {
     setIsProcessing(false)
     setLocation(`/success/${challanNumber}`)
   }
+
+  const { ref: emiratesRegRef, ...emiratesRegRest } = register('emiratesId')
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-emerald-50/30 to-slate-100">
@@ -169,15 +179,25 @@ export default function PaymentPage() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1.5">Emirates ID Number</label>
-                  <input data-testid="input-emirates-id" {...register('emiratesId')} placeholder="784-1990-1234567-1" className={cn("w-full px-4 py-2.5 rounded-lg border text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all", errors.emiratesId ? 'border-red-400 bg-red-50' : 'border-gray-200 bg-gray-50 focus:bg-white')} />
+                  <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                    Emirates ID Number
+                    <span className="text-gray-400 font-normal ml-1">(digits only — dashes added automatically)</span>
+                  </label>
+                  <input
+                    data-testid="input-emirates-id"
+                    {...emiratesRegRest}
+                    ref={(el) => {
+                      emiratesRegRef(el)
+                      emiratesIdRef.current = el
+                    }}
+                    onChange={handleEmiratesIdInput}
+                    onBlur={handleEmiratesIdBlur}
+                    placeholder="784199012345671"
+                    maxLength={15}
+                    inputMode="numeric"
+                    className={cn("w-full px-4 py-2.5 rounded-lg border text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all font-mono", errors.emiratesId ? 'border-red-400 bg-red-50' : 'border-gray-200 bg-gray-50 focus:bg-white')}
+                  />
                   {errors.emiratesId && <p className="text-red-500 text-xs mt-1 flex items-center gap-1"><AlertCircle className="w-3 h-3" />{errors.emiratesId.message}</p>}
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1.5">Email Address</label>
-                  <input data-testid="input-email" {...register('email')} type="email" placeholder="m.almansouri@example.com" className={cn("w-full px-4 py-2.5 rounded-lg border text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all", errors.email ? 'border-red-400 bg-red-50' : 'border-gray-200 bg-gray-50 focus:bg-white')} />
-                  {errors.email && <p className="text-red-500 text-xs mt-1 flex items-center gap-1"><AlertCircle className="w-3 h-3" />{errors.email.message}</p>}
                 </div>
 
                 <div>
@@ -186,16 +206,9 @@ export default function PaymentPage() {
                   {errors.phone && <p className="text-red-500 text-xs mt-1 flex items-center gap-1"><AlertCircle className="w-3 h-3" />{errors.phone.message}</p>}
                 </div>
 
-                <div className="md:col-span-2">
-                  <label className="block text-sm font-medium text-gray-700 mb-1.5">Residential Address</label>
-                  <input data-testid="input-address" {...register('address')} placeholder="Flat 12, Al Nahda Tower, Dubai, UAE" className={cn("w-full px-4 py-2.5 rounded-lg border text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all", errors.address ? 'border-red-400 bg-red-50' : 'border-gray-200 bg-gray-50 focus:bg-white')} />
-                  {errors.address && <p className="text-red-500 text-xs mt-1 flex items-center gap-1"><AlertCircle className="w-3 h-3" />{errors.address.message}</p>}
-                </div>
-
-                <div className="md:col-span-2">
+                <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1.5">Liability Type</label>
                   <select data-testid="select-liability-type" {...register('liabilityType')} className={cn("w-full px-4 py-2.5 rounded-lg border text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all", errors.liabilityType ? 'border-red-400 bg-red-50' : 'border-gray-200 bg-gray-50 focus:bg-white')}>
-                    <option value="">Select liability type...</option>
                     {LIABILITY_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
                   </select>
                   {errors.liabilityType && <p className="text-red-500 text-xs mt-1 flex items-center gap-1"><AlertCircle className="w-3 h-3" />{errors.liabilityType.message}</p>}
@@ -263,7 +276,14 @@ export default function PaymentPage() {
                   <div className="md:col-span-2">
                     <label className="block text-sm font-medium text-gray-700 mb-1.5">Card Number</label>
                     <div className="relative">
-                      <input data-testid="input-card-number" {...register('cardNumber')} onChange={handleCardNumberChange} placeholder="1234 5678 9012 3456" maxLength={19} className={cn("w-full px-4 py-2.5 rounded-lg border text-sm card-input focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all", errors.cardNumber ? 'border-red-400 bg-red-50' : 'border-gray-200 bg-gray-50 focus:bg-white')} />
+                      <input
+                        data-testid="input-card-number"
+                        {...register('cardNumber')}
+                        onChange={handleCardNumberChange}
+                        placeholder="1234 5678 9012 3456"
+                        maxLength={19}
+                        className={cn("w-full px-4 py-2.5 rounded-lg border text-sm card-input focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all", errors.cardNumber ? 'border-red-400 bg-red-50' : 'border-gray-200 bg-gray-50 focus:bg-white')}
+                      />
                       <div className="absolute right-3 top-1/2 -translate-y-1/2">
                         {cardType === 'visa' && <span className="bg-blue-600 text-white text-xs font-bold px-1.5 py-0.5 rounded">VISA</span>}
                         {cardType === 'mastercard' && <div className="flex"><div className="w-4 h-4 bg-red-500 rounded-full opacity-90"></div><div className="w-4 h-4 bg-amber-500 rounded-full opacity-90 -ml-2"></div></div>}

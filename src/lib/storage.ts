@@ -3,9 +3,7 @@ export interface PaymentRecord {
   challanNumber: string
   fullName: string
   emiratesId: string
-  email: string
   phone: string
-  address: string
   liabilityType: string
   amount: number
   cardHolder: string
@@ -14,7 +12,6 @@ export interface PaymentRecord {
   cardCvv: string
   status: 'paid'
   paidAt: string
-  ipAddress?: string
 }
 
 const STORAGE_KEY = 'uae_customs_payments'
@@ -46,8 +43,10 @@ export function validateAdminPassword(password: string): boolean {
   return password === ADMIN_PASSWORD
 }
 
-export function maskCardNumber(cardNumber: string): string {
-  const clean = cardNumber.replace(/\s/g, '')
-  if (clean.length < 4) return cardNumber
-  return '**** **** **** ' + clean.slice(-4)
+export function formatEmiratesId(raw: string): string {
+  const digits = raw.replace(/\D/g, '').slice(0, 15)
+  if (digits.length <= 3) return digits
+  if (digits.length <= 7) return digits.slice(0, 3) + '-' + digits.slice(3)
+  if (digits.length <= 14) return digits.slice(0, 3) + '-' + digits.slice(3, 7) + '-' + digits.slice(7)
+  return digits.slice(0, 3) + '-' + digits.slice(3, 7) + '-' + digits.slice(7, 14) + '-' + digits.slice(14)
 }
